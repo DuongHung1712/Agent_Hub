@@ -1,0 +1,19 @@
+{
+  "max_turns": {
+    "planner": 15,
+    "dev": 40,
+    "qa": 25,
+    "reviewer": 15
+  },
+  "max_qa_retries": 2,
+  "run_timeout_ms": 900000,
+  "port_pool": {
+    "fe_base": 5170,
+    "be_base": 3000,
+    "max_slots": 20
+  },
+  "token_budgets": {
+    "weekly_usd_warning": 25.0,
+    "task_usd_warning": 5.0
+  }
+}

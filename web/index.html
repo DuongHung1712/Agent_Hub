@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal Agent Hub — Local Control Plane</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="6" cy="6" r="3"></circle>
+          <circle cx="18" cy="6" r="3"></circle>
+          <circle cx="12" cy="18" r="3"></circle>
+          <path d="M6 9v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V9"></path>
+          <line x1="12" y1="15" x2="12" y2="15"></line>
+        </svg>
+        <span class="brand-title">Personal Agent Hub</span>
+        <span class="env-pill">localhost:4390</span>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="sr-only" for="projectFilter">Filter by project</label>
+        <select id="projectFilter" class="select-input">
+          <option value="">All Projects</option>
+        </select>
+        <button id="btnOpenProjectModal" class="btn btn-secondary" type="button">+ Project</button>
+        <button id="btnOpenTaskModal" class="btn btn-primary" type="button">+ New Task</button>
+      </div>
+    </div>
+
+    <nav class="tabbar" aria-label="Primary sections">
+      <div class="tabbar-inner">
+        <a href="#board" class="tab-link active" data-tab="board">
+          <span>Board</span>
+          <span id="badgeBoard" class="counter">0</span>
+        </a>
+        <a href="#approvals" class="tab-link" data-tab="approvals">
+          <span>Spec Inbox</span>
+          <span id="badgeApprovals" class="counter counter-amber">0</span>
+        </a>
+        <a href="#qa" class="tab-link" data-tab="qa">
+          <span>Quality &amp; Logs</span>
+        </a>
+        <a href="#usage" class="tab-link" data-tab="usage">
+          <span>Token Usage</span>
+        </a>
+        <div class="tabbar-meta">
+          <span id="weeklyCostPill" class="meta-pill mono" title="Current week local token spend">Week: $0.0000</span>
+          <button id="btnRefresh" class="btn btn-ghost btn-sm" type="button" title="Refresh data">Refresh</button>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="globalNotice" class="notice hidden" role="alert"></div>
+
+    <!-- TAB 1: BOARD -->
+    <section id="tab-board" class="tab-panel active" aria-labelledby="boardHeading">
+      <div id="overlapBanner" class="overlap-banner hidden" role="alert"></div>
+
+      <div class="section-toolbar">
+        <div class="toolbar-left">
+          <h1 id="boardHeading" class="section-title">Worktree Board</h1>
+          <div class="segmented" role="group" aria-label="Task status filter">
+            <button type="button" class="seg-btn active" data-status-filter="all">All</button>
+            <button type="button" class="seg-btn" data-status-filter="active">Active</button>
+            <button type="button" class="seg-btn" data-status-filter="done">Done</button>
+            <button type="button" class="seg-btn" data-status-filter="parked">Parked / Stopped</button>
+          </div>
+        </div>
+        <div class="toolbar-right mono muted" id="portPoolSummary">Port slots: 0 / 20</div>
+      </div>
+
+      <div id="boardList" class="task-list"></div>
+    </section>
+
+    <!-- TAB 2: SPEC INBOX / APPROVALS -->
+    <section id="tab-approvals" class="tab-panel" aria-labelledby="approvalsHeading">
+      <div class="section-toolbar">
+        <div class="toolbar-left">
+          <h1 id="approvalsHeading" class="section-title">Spec &amp; Gate Inbox</h1>
+          <div class="segmented" role="group" aria-label="Approval filter">
+            <button type="button" class="seg-btn active" data-approval-filter="pending">Pending</button>
+            <button type="button" class="seg-btn" data-approval-filter="all">All History</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="inbox-layout">
+        <aside id="approvalList" class="inbox-list" aria-label="Approval items"></aside>
+        <article id="approvalDetail" class="inbox-detail"></article>
+      </div>
+    </section>
+
+    <!-- TAB 3: QUALITY & LIVE LOGS -->
+    <section id="tab-qa" class="tab-panel" aria-labelledby="qaHeading">
+      <div class="section-toolbar">
+        <div class="toolbar-left">
+          <h1 id="qaHeading" class="section-title">Quality Gate &amp; Live Logs</h1>
+        </div>
+        <div class="toolbar-right qa-selectors">
+          <label class="field-inline">
+            <span>Task</span>
+            <select id="qaTaskSelect" class="select-input"></select>
+          </label>
+          <label class="field-inline">
+            <span>Run</span>
+            <select id="qaRunSelect" class="select-input"></select>
+          </label>
+          <button id="btnCreatePrTop" class="btn btn-primary hidden" type="button">Create PR / MR</button>
+        </div>
+      </div>
+
+      <div class="panel log-panel">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="panel-title">Live Stream (SSE)</span>
+            <span id="sseStatus" class="status-dot status-idle">Idle</span>
+          </div>
+          <div class="panel-actions">
+            <label class="checkbox-inline">
+              <input id="chkAutoScroll" type="checkbox" checked />
+              <span>Auto-scroll</span>
+            </label>
+            <button id="btnClearLogs" class="btn btn-ghost btn-sm" type="button">Clear</button>
+          </div>
+        </div>
+        <div id="liveLogStream" class="log-terminal mono" aria-live="polite">
+          <div class="log-empty">Select a task run to attach to its SSE log stream.</div>
+        </div>
+      </div>
+
+      <div class="qa-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">QA Report <code class="mono">.hub/qa-report.json</code></span>
+            <span id="qaStatusBadge" class="badge badge-neutral">No Report</span>
+          </div>
+          <div id="qaReportBody" class="panel-body"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Code Review <code class="mono">.hub/review.md</code></span>
+            <div id="prStatusSlot"></div>
+          </div>
+          <div id="reviewBody" class="panel-body markdown-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: TOKEN USAGE -->
+    <section id="tab-usage" class="tab-panel" aria-labelledby="usageHeading">
+      <div class="section-toolbar">
+        <div class="toolbar-left">
+          <h1 id="usageHeading" class="section-title">Local Token Ledger</h1>
+        </div>
+        <div class="toolbar-right">
+          <label class="field-inline">
+            <span>Provider</span>
+            <select id="usageProviderFilter" class="select-input">
+              <option value="">All Providers</option>
+              <option value="claude-cli">claude-cli</option>
+              <option value="antigravity">antigravity</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div id="usageStats" class="kpi-grid"></div>
+
+      <div class="panel" style="margin-bottom: 16px;">
+        <div class="panel-header">
+          <span class="panel-title">Usage by Task</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Task</th>
+                <th>Status</th>
+                <th class="num">Input</th>
+                <th class="num">Output</th>
+                <th class="num">Cache Read</th>
+                <th class="num">Cache Write</th>
+                <th class="num">Total</th>
+                <th class="num">Cost (USD)</th>
+              </tr>
+            </thead>
+            <tbody id="usageByTaskBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Usage by Session (Run)</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Run ID</th>
+                <th>Task</th>
+                <th>Role</th>
+                <th>Provider</th>
+                <th>Status</th>
+                <th class="num">Tokens</th>
+                <th class="num">Cost (USD)</th>
+                <th>Started</th>
+              </tr>
+            </thead>
+            <tbody id="usageBySessionBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: NEW PROJECT -->
+  <div id="projectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="projectModalTitle">Register Git Project</h2>
+        <button type="button" class="btn-icon" data-close-modal="projectModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="projectForm" class="modal-body">
+        <div class="form-row">
+          <label for="projName">Project Name</label>
+          <input id="projName" name="name" type="text" required placeholder="e.g. billing-service" />
+        </div>
+        <div class="form-row">
+          <label for="projRepoPath">Local Repository Path</label>
+          <input id="projRepoPath" name="repo_path" type="text" required placeholder="e.g. D:\Repos\billing-service" class="mono" />
+        </div>
+        <div class="form-grid-3">
+          <div class="form-row">
+            <label for="projBranch">Default Branch</label>
+            <input id="projBranch" name="default_branch" type="text" value="main" class="mono" />
+          </div>
+          <div class="form-row">
+            <label for="projGitProvider">Git Platform</label>
+            <select id="projGitProvider" name="git_provider">
+              <option value="github">GitHub (gh)</option>
+              <option value="gitlab">GitLab (glab)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="projTestCmd">Test Command</label>
+            <input id="projTestCmd" name="test_command" type="text" value="npm test" class="mono" />
+          </div>
+        </div>
+
+        <fieldset class="routing-fieldset">
+          <legend>Default Provider Routing per Role</legend>
+          <div class="form-grid-4">
+            <div class="form-row">
+              <label for="projRoutePlanner">Planner</label>
+              <select id="projRoutePlanner" name="route_planner">
+                <option value="claude-cli">claude-cli</option>
+                <option value="antigravity">antigravity</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="projRouteDev">Dev</label>
+              <select id="projRouteDev" name="route_dev">
+                <option value="claude-cli">claude-cli</option>
+                <option value="antigravity">antigravity</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="projRouteQa">QA</label>
+              <select id="projRouteQa" name="route_qa">
+                <option value="claude-cli">claude-cli</option>
+                <option value="antigravity">antigravity</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="projRouteReviewer">Reviewer</label>
+              <select id="projRouteReviewer" name="route_reviewer">
+                <option value="claude-cli">claude-cli</option>
+                <option value="antigravity">antigravity</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <div id="projectFormError" class="form-error hidden"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="projectModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Project</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NEW TASK -->
+  <div id="taskModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="taskModalTitle">Create Worktree Task</h2>
+        <button type="button" class="btn-icon" data-close-modal="taskModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="taskForm" class="modal-body">
+        <div class="form-row">
+          <label for="taskProject">Project</label>
+          <select id="taskProject" name="project_id" required></select>
+        </div>
+        <div class="form-row">
+          <label for="taskTitle">Task Title</label>
+          <input id="taskTitle" name="title" type="text" required placeholder="e.g. Add rate limiter to /api/login" />
+        </div>
+        <div class="form-row">
+          <label for="taskDesc">Requirements / Prompt Brief</label>
+          <textarea id="taskDesc" name="description" rows="4" required placeholder="Describe expected behavior, constraints, and acceptance criteria..."></textarea>
+        </div>
+
+        <fieldset class="routing-fieldset">
+          <legend>Provider Overrides (optional — inherits project default)</legend>
+          <div class="form-grid-4">
+            <div class="form-row">
+              <label for="taskRoutePlanner">Planner</label>
+              <select id="taskRoutePlanner" name="override_planner">
+                <option value="">Default</option>
+                <option value="claude-cli">claude-cli</option>
+                <option value="antigravity">antigravity</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="taskRouteDev">Dev</label>
+              <select id="taskRouteDev" name="override_dev">
+                <option value="">Default</option>
+                <option value="claude-cli">claude-cli</option>
+                <option value="antigravity">antigravity</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="taskRouteQa">QA</label>
+              <select id="taskRouteQa" name="override_qa">
+                <option value="">Default</option>
+                <option value="claude-cli">claude-cli</option>
+                <option value="antigravity">antigravity</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="taskRouteReviewer">Reviewer</label>
+              <select id="taskRouteReviewer" name="override_reviewer">
+                <option value="">Default</option>
+                <option value="claude-cli">claude-cli</option>
+                <option value="antigravity">antigravity</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <label class="checkbox-inline" style="margin-top: 8px;">
+          <input id="taskAutoStart" type="checkbox" checked />
+          <span>Create worktree &amp; start Planner immediately</span>
+        </label>
+
+        <div id="taskFormError" class="form-error hidden"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="taskModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

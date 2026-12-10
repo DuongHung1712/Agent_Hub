@@ -1,0 +1,34 @@
+{
+  "default_routing": {
+    "planner": "claude-cli",
+    "dev": "claude-cli",
+    "qa": "claude-cli",
+    "reviewer": "claude-cli"
+  },
+  "providers": {
+    "claude-cli": {
+      "command": "claude",
+      "args": [
+        "--output-format",
+        "stream-json",
+        "--verbose"
+      ],
+      "permission_mode": "acceptEdits",
+      "allowed_tools": [
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "Bash"
+      ],
+      "model": ""
+    },
+    "antigravity": {
+      "mode": "semi-auto",
+      "command": "",
+      "args": [],
+      "brief_filename": ".hub/current-brief.md"
+    }
+  }
+}

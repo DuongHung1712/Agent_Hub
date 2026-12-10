@@ -1,0 +1,29 @@
+{
+  "blocked_commands": [
+    "rm -rf /",
+    "rm -rf ~",
+    "rm -rf .",
+    "git push --force",
+    "git push -f",
+    "git reset --hard origin",
+    "git clean -fdx",
+    "DROP TABLE",
+    "DROP DATABASE",
+    "TRUNCATE TABLE",
+    "mkfs.",
+    "dd if=",
+    ":(){:|:&};:",
+    "shutdown",
+    "reboot"
+  ],
+  "blocked_regex": [
+    "rm\\s+-[a-zA-Z]*r[a-zA-Z]*f\\s+(/|~|\\$HOME|\\*)",
+    "git\\s+push\\s+.*(--force|-f)(\\s|$)",
+    "curl\\s+.*\\|\\s*(sh|bash)",
+    "wget\\s+.*\\|\\s*(sh|bash)"
+  ],
+  "require_human_approval": [
+    "spec_approval",
+    "pr_creation"
+  ]
+}

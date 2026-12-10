@@ -1,0 +1,25 @@
+{
+  "name": "agent-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal Agent Hub - Local Control Plane for Multi-Agent Git Worktree Orchestration",
+  "scripts": {
+    "dev": "tsx watch server/index.ts",
+    "start": "tsx server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "test:phase1": "tsx --test tests/phase1.test.ts",
+    "test:phase2": "tsx --test tests/phase2.test.ts",
+    "test:phase3": "tsx --test tests/phase3.test.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0"
+  }
+}
